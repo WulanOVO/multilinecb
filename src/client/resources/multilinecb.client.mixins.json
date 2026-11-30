@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "yibo.multilinecb.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractCommandBlockEditScreenMixin",
+		"CommandBlockEditScreenMixin",
+		"MinecartCommandBlockEditScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
