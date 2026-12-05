@@ -3,7 +3,7 @@
 	"id": "multilinecb",
 	"version": "${version}",
 	"name": "Multiline Command Block",
-	"description": "Write and run multiple commands in a single command block. Multi-line commands are stored as a generated data pack function, so the block stays vanilla-readable.",
+	"description": "A Minecraft mod that lets command blocks (and command block minecarts) truly support multiple lines of commands, and works fine even without the mod installed.",
 	"authors": [
 		"Yibo"
 	],

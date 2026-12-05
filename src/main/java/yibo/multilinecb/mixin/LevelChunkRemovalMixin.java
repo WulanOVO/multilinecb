@@ -43,7 +43,7 @@ public class LevelChunkRemovalMixin {
 
 		BlockPos pos = blockEntity.getBlockPos();
 		BlockEntity previous = self.getBlockEntity(pos);
-		if (previous != null && previous != blockEntity && previous instanceof CommandBlockEntity) {
+		if (previous != blockEntity && previous instanceof CommandBlockEntity) {
 			MultilineCommandRegistry.unregister("block", MultilineCommandRegistry.blockTargetId(level, pos));
 		}
 	}

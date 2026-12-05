@@ -5,6 +5,8 @@
 	"mixins": [
 		"MinecraftServerMixin",
 		"FunctionArgumentMixin",
+		"FunctionCommandMixin",
+		"FunctionCustomExecutorMixin",
 		"LevelChunkRemovalMixin",
 		"EntityRemovalMixin",
 		"CommandBlockMessageMixin"

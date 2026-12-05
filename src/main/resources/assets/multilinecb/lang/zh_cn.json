@@ -1,4 +1,14 @@
 {
-  "multilinecb.function.created": "函数已创建，内容如下：\n%s",
-  "multilinecb.function.updated": "函数已更新，内容如下：\n%s"
+  "multilinecb.function.created": "已创建函数：%s",
+  "multilinecb.function.updated": "已更新函数：%s",
+  "multilinecb.gui.expand": "放大编辑器",
+  "multilinecb.gui.collapse": "还原编辑器",
+  "multilinecb.gui.functionMissing": "（对应函数丢失）",
+  "multilinecb.gui.functionMissing.tip": "你可能删除了模组自动生成的函数文件。",
+  "multilinecb.gui.functionMissing.id": "原函数：%s",
+  "multilinecb.gui.output.on": "开启命令输出",
+  "multilinecb.gui.output.off": "关闭命令输出",
+  "multilinecb.gui.output.enhanced": "优化多行命令输出",
+  "multilinecb.gui.output.enhanced.desc": "开启后，会显示多行命令中每一条命令的输出，并隐藏函数调用信息。",
+  "multilinecb.gui.output.enhanced.note": "注意：本选项仅在安装本模组的情况下有效。"
 }

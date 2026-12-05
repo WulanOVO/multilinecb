@@ -28,6 +28,7 @@ public class FunctionArgumentMixin {
 		final Identifier id,
 		final CallbackInfoReturnable<CommandFunction<CommandSourceStack>> cir
 	) {
+		MultilineCommandRegistry.markEnhancedFunction(id.toString());
 		String cached = MultilineCommandRegistry.resolveFunctionId(id.toString());
 		if (cached == null) {
 			return;

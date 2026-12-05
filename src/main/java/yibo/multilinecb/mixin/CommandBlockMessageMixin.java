@@ -3,6 +3,7 @@ package yibo.multilinecb.mixin;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.StringUtil;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -24,7 +25,8 @@ public class CommandBlockMessageMixin {
 		return isMultilineCommand(command) || StringUtil.isNullOrEmpty(command);
 	}
 
-	private static boolean isMultilineCommand(final String command) {
+	@Unique
+    private static boolean isMultilineCommand(final String command) {
 		return command != null && command.startsWith(MultilineCommandRegistry.FUNCTION_PREFIX);
 	}
 }
