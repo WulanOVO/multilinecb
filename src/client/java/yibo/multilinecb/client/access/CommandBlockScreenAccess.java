@@ -1,4 +1,4 @@
-package yibo.multilinecb.client;
+package yibo.multilinecb.client.access;
 
 /** Implemented by the concrete command-block edit screens to identify the edited block. */
 public interface CommandBlockScreenAccess {

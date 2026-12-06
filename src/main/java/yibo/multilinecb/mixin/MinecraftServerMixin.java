@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import yibo.multilinecb.MultilineCommandRegistry;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 @Mixin(MinecraftServer.class)
 public class MinecraftServerMixin {

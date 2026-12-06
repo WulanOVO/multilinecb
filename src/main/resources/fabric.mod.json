@@ -3,9 +3,9 @@
 	"id": "multilinecb",
 	"version": "${version}",
 	"name": "Multiline Command Block",
-	"description": "A Minecraft mod that lets command blocks (and command block minecarts) truly support multiple lines of commands, and works fine even without the mod installed.",
+	"description": "A Minecraft mod that lets command blocks truly support multiple lines of commands.",
 	"authors": [
-		"Yibo"
+		"WulanOVO"
 	],
 	"license": "MIT",
 	"icon": "assets/multilinecb/icon.png",

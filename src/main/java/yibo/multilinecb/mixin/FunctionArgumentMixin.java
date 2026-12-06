@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import yibo.multilinecb.MultilineCommandBlock;
-import yibo.multilinecb.MultilineCommandRegistry;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 /**
  * Supplies cached function contents before FunctionArgument looks the function up in the

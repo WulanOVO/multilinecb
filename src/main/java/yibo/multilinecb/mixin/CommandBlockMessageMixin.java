@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import yibo.multilinecb.MultilineCommandRegistry;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 /**
  * The vanilla "command set" chat message prints the stored function reference,

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-import yibo.multilinecb.MultilineCommandRegistry;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 /** Makes enhanced functions forward inner output while hiding only their own result messages. */
 @Mixin(FunctionCommand.class)

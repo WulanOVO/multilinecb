@@ -4,6 +4,7 @@ import net.fabricmc.api.ModInitializer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import yibo.multilinecb.network.MultilineServerNetworking;
 
 public class MultilineCommandBlock implements ModInitializer {
 	public static final String MOD_ID = "multilinecb";
@@ -12,5 +13,6 @@ public class MultilineCommandBlock implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		MultilineServerNetworking.register();
 	}
 }

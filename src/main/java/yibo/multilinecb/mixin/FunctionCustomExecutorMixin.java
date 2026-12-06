@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import yibo.multilinecb.MultilineCommandRegistry;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 /** Hides the vanilla "scheduled function" message when enhanced output is active. */
 @Mixin(targets = "net.minecraft.server.commands.FunctionCommand$FunctionCustomExecutor")

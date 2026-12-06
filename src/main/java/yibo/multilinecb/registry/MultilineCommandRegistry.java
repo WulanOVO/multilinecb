@@ -1,4 +1,4 @@
-package yibo.multilinecb;
+package yibo.multilinecb.registry;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +21,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import yibo.multilinecb.MultilineCommandBlock;
 
 /**
  * In-memory cache of multi-line command contents, mirrored to a generated data pack.
@@ -82,6 +83,29 @@ public final class MultilineCommandRegistry {
     /** Whether a function already exists for this target, used to distinguish create from update. */
     public static boolean contains(final String kind, final String targetId) {
         return CONTENT.containsKey(kind + "/" + targetId);
+    }
+
+    /** Returns the cached contents for a target, used to answer dedicated-server requests. */
+    public static String content(final String kind, final String targetId) {
+        return CONTENT.get(kind + "/" + targetId);
+    }
+
+    /** Hash of the cached content and output mode; -1 means no cached function. */
+    public static long stateHash(final String kind, final String targetId) {
+        String value = content(kind, targetId);
+        return value == null ? -1L : stateHash(value, isOutputPassthrough(kind, targetId));
+    }
+
+    /** Hash used by the client to check whether its copy matches the server. */
+    public static long stateHash(final String content, final boolean passthrough) {
+        long hash = 0xCBF29CE484222325L;
+        for (byte b : content.getBytes(StandardCharsets.UTF_8)) {
+            hash = (hash ^ (b & 0xFFL)) * 0x100000001B3L;
+        }
+        if (passthrough) {
+            hash = (hash ^ 0x9E3779B97F4A7C15L) * 0x100000001B3L;
+        }
+        return hash == -1L ? 0L : hash;
     }
 
     /** Drops a function when its command block or minecart is removed; the file goes on the next save. */

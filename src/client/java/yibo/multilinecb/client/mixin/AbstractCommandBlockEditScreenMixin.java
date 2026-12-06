@@ -32,16 +32,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import yibo.multilinecb.MultilineCommandRegistry;
-import yibo.multilinecb.client.CommandBlockScreenAccess;
+import yibo.multilinecb.client.access.CommandBlockScreenAccess;
 import yibo.multilinecb.client.gui.MultilineCommandEdit;
+import yibo.multilinecb.client.network.MultilineClientNetworking;
+import yibo.multilinecb.client.network.MultilineContentTarget;
+import yibo.multilinecb.registry.MultilineCommandRegistry;
 
 /**
  * Replaces the single-line command field with a multi-line editor. The original
  * EditBox is kept (hidden) as a transport for the command coming from the block.
  */
 @Mixin(AbstractCommandBlockEditScreen.class)
-public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
+public abstract class AbstractCommandBlockEditScreenMixin extends Screen implements MultilineContentTarget {
     protected AbstractCommandBlockEditScreenMixin(final Component title) {
         super(title);
     }
@@ -81,6 +83,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
 
     @Unique
     private boolean syncedFromBlock;
+
+    @Unique
+    private String remoteBaseline;
 
     @Unique
     private int previousRowY;
@@ -306,6 +311,24 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
             + access.multilinecb$getKind() + "/" + access.multilinecb$getTargetId();
     }
 
+    @Override
+    public void multilinecb$applyRemoteContent(final String content, final boolean passthrough) {
+        if (this.multilineEdit == null) {
+            return;
+        }
+        if (this.remoteBaseline != null && !this.remoteBaseline.equals(this.multilineEdit.getValue())) {
+            return;
+        }
+        this.remoteBaseline = null;
+        this.multilineEdit.setValue(content);
+        this.enhancedAvailable = MultilineCommandRegistry.isMultiline(content);
+        if (this.outputModeButton != null) {
+            OutputMode mode = passthrough && this.enhancedAvailable ? OutputMode.ENHANCED
+                : (this.getCommandBlock().isTrackOutput() ? OutputMode.TRACK_ON : OutputMode.TRACK_OFF);
+            this.outputModeButton.setValue(mode);
+        }
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void syncCommandFromBlock(final CallbackInfo ci) {
         if (this.multilineEdit != null && !this.syncedFromBlock && !this.commandEdit.getValue().isEmpty()) {
@@ -313,6 +336,10 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
             String own = this.ownFunctionCommand();
             if (own != null && own.equals(stored)) {
                 String original = MultilineCommandRegistry.resolve(stored);
+                if (this instanceof CommandBlockScreenAccess access) {
+                    this.remoteBaseline = original == null ? "" : original;
+                    MultilineClientNetworking.request(access.multilinecb$getKind(), access.multilinecb$getTargetId());
+                }
                 this.multilineEdit.setValue(original == null ? "" : original);
             } else {
                 this.multilineEdit.setValue(stored);
@@ -343,6 +370,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
                 && (own == null || !own.equals(stored));
             if (!foreign && this instanceof CommandBlockScreenAccess access) {
                 MultilineCommandRegistry.unregister(access.multilinecb$getKind(), access.multilinecb$getTargetId());
+                MultilineClientNetworking.save(access.multilinecb$getKind(), access.multilinecb$getTargetId(), "", false);
             }
             this.commandEdit.setValue(text);
             return;
@@ -358,6 +386,8 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen {
         boolean created = !MultilineCommandRegistry.contains(kind, targetId);
         String functionCommand = MultilineCommandRegistry.register(kind, targetId, text);
         this.commandEdit.setValue(functionCommand);
+        MultilineClientNetworking.save(kind, targetId, text,
+            MultilineCommandRegistry.isOutputPassthrough(kind, targetId));
 
         if (Minecraft.getInstance().player != null) {
             String key = created ? "multilinecb.function.created" : "multilinecb.function.updated";

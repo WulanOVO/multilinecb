@@ -22,6 +22,12 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+    runs {
+        client {
+            programArgs "--username", "Yibo", "--uuid", "12345678-1234-5678-1234-567812345678"
+        }
+    }
 }
 
 dependencies {
@@ -33,6 +39,7 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     runtimeOnly "maven.modrinth:nbt-autocomplete:2.1-fabric-26.3"
+    runtimeOnly "maven.modrinth:modmenu:21.0.2"
 }
 
 processResources {
