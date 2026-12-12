@@ -428,8 +428,9 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             this.horizontalScroll = 0;
             return;
         }
-        int caretOffset = this.font.width(this.lines.get(this.cursorLine).substring(0, this.cursorCol));
-        if (this.cursorCol == this.lines.get(this.cursorLine).length()) {
+        int caretCol = Mth.clamp(this.cursorCol, 0, this.lines.get(this.cursorLine).length());
+        int caretOffset = this.font.width(this.lines.get(this.cursorLine).substring(0, caretCol));
+        if (caretCol == this.lines.get(this.cursorLine).length()) {
             caretOffset += this.suggestionWidth(this.cursorLine);
         }
         int innerWidth = this.innerWidth();
@@ -513,11 +514,14 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
 
     /** Normalizes a selection regardless of which end the caret is on. */
     private SelectionRange selectionRange() {
-        boolean forward = this.selectLine < this.cursorLine
-                          || (this.selectLine == this.cursorLine && this.selectCol <= this.cursorCol);
+        int startLine = Mth.clamp(this.selectLine, 0, this.lines.size() - 1);
+        int endLine = Mth.clamp(this.cursorLine, 0, this.lines.size() - 1);
+        int startCol = Mth.clamp(this.selectCol, 0, this.lines.get(startLine).length());
+        int endCol = Mth.clamp(this.cursorCol, 0, this.lines.get(endLine).length());
+        boolean forward = startLine < endLine || (startLine == endLine && startCol <= endCol);
         return forward
-            ? new SelectionRange(this.selectLine, this.selectCol, this.cursorLine, this.cursorCol)
-            : new SelectionRange(this.cursorLine, this.cursorCol, this.selectLine, this.selectCol);
+            ? new SelectionRange(startLine, startCol, endLine, endCol)
+            : new SelectionRange(endLine, endCol, startLine, startCol);
     }
 
     private void deleteSelection() {
@@ -585,6 +589,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             this.deleteSelection();
             return;
         }
+        this.clearSelection();
 
         if (this.cursorCol > 0) {
             String line = this.lines.get(this.cursorLine);
@@ -607,6 +612,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             this.deleteSelection();
             return;
         }
+        this.clearSelection();
 
         String line = this.lines.get(this.cursorLine);
         if (this.cursorCol < line.length()) {
@@ -961,10 +967,10 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             LineEntry entry = this.entries.get(i);
             String line = this.lines.get(i);
             if (i == this.cursorLine) {
-                String before = line.substring(0, this.cursorCol);
-                String after = line.substring(this.cursorCol);
+                String before = line.substring(0, caretCol);
+                String after = line.substring(caretCol);
                 FormattedCharSequence beforeFormatted = this.format(entry, before, 0);
-                FormattedCharSequence afterFormatted = this.format(entry, after, this.cursorCol);
+                FormattedCharSequence afterFormatted = this.format(entry, after, caretCol);
                 graphics.text(this.font, beforeFormatted, textLeft, y, TEXT_COLOR, true);
                 int lineCursorX = textLeft + this.font.width(beforeFormatted);
                 graphics.text(this.font, afterFormatted, lineCursorX, y, TEXT_COLOR, true);
