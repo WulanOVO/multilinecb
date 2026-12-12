@@ -1,5 +1,6 @@
 package yibo.multilinecb.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
@@ -689,37 +690,37 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         if (this.handleHistoryKey(event)) {
             return true;
         }
-        int key = event.shortcutKey();
+        int key = event.input();
         if (event.isConfirmation()) {
             this.insertText("\n");
             return true;
         }
 
         switch (key) {
-            case 8: // Backspace
+            case InputConstants.KEY_BACKSPACE:
                 this.backspace();
                 break;
-            case 127: // Delete
+            case InputConstants.KEY_DELETE:
                 this.deleteForward();
                 break;
-            case 1073741898: // Home
+            case InputConstants.KEY_HOME:
                 this.cursorCol = 0;
                 this.clearSelection();
                 break;
-            case 1073741901: // End
+            case InputConstants.KEY_END:
                 this.cursorCol = this.lines.get(this.cursorLine).length();
                 this.clearSelection();
                 break;
-            case 1073741903: // Right
+            case InputConstants.KEY_RIGHT:
                 this.moveHorizontal(1, event.hasShiftDown());
                 break;
-            case 1073741904: // Left
+            case InputConstants.KEY_LEFT:
                 this.moveHorizontal(-1, event.hasShiftDown());
                 break;
-            case 1073741905: // Down
+            case InputConstants.KEY_DOWN:
                 this.moveVertical(1, event.hasShiftDown());
                 break;
-            case 1073741906: // Up
+            case InputConstants.KEY_UP:
                 this.moveVertical(-1, event.hasShiftDown());
                 break;
             default:
@@ -751,14 +752,14 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     }
 
     private boolean handleHistoryKey(final KeyEvent event) {
-        int key = event.shortcutKey();
+        int key = event.input();
         if (!event.hasControlDownWithQuirk() || event.hasAltDown()) {
             return false;
         }
-        if (key == 122 && !event.hasShiftDown()) {
+        if (key == InputConstants.KEY_Z && !event.hasShiftDown()) {
             return this.restoreSnapshot(this.history.undo());
         }
-        if (key == 121 || (key == 122 && event.hasShiftDown())) {
+        if (key == InputConstants.KEY_Y || (key == InputConstants.KEY_Z && event.hasShiftDown())) {
             return this.restoreSnapshot(this.history.redo());
         }
         return false;
@@ -879,6 +880,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         Minecraft.getInstance().onTextInputFocusChange(this, focused);
     }
 
+    //? if >=26.3
     @Override
     public boolean capturesInput() {
         return this.visible && this.isFocused();

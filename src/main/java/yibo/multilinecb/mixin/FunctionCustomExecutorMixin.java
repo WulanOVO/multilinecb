@@ -1,5 +1,6 @@
 package yibo.multilinecb.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.brigadier.context.ContextChain;
 import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
@@ -9,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import yibo.multilinecb.registry.MultilineCommandRegistry;
@@ -31,17 +31,15 @@ public class FunctionCustomExecutorMixin {
 		MultilineCommandRegistry.clearEnhancedCall();
 	}
 
-	@Redirect(
+	@WrapWithCondition(
 		method = "runGuarded(Lnet/minecraft/commands/CommandSourceStack;Lcom/mojang/brigadier/context/ContextChain;Lnet/minecraft/commands/execution/ChainModifiers;Lnet/minecraft/commands/execution/ExecutionControl;)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/CommandSourceStack;sendSuccess(Ljava/util/function/Supplier;Z)V")
 	)
-	private void suppressScheduledMessage(
+	private boolean suppressScheduledMessage(
 		final CommandSourceStack source,
 		final Supplier<Component> message,
 		final boolean broadcast
 	) {
-		if (!MultilineCommandRegistry.enhancedCallActive()) {
-			source.sendSuccess(message, broadcast);
-		}
+		return !MultilineCommandRegistry.enhancedCallActive();
 	}
 }

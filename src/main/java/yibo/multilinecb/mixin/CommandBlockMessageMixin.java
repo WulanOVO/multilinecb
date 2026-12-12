@@ -1,11 +1,12 @@
 package yibo.multilinecb.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCommandMinecartPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.StringUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import yibo.multilinecb.registry.MultilineCommandRegistry;
 
@@ -15,14 +16,20 @@ import yibo.multilinecb.registry.MultilineCommandRegistry;
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public class CommandBlockMessageMixin {
-	@Redirect(method = "handleSetCommandBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/StringUtil;isNullOrEmpty(Ljava/lang/String;)Z"))
-	private boolean hideBlockSuccessMessage(final String command) {
-		return isMultilineCommand(command) || StringUtil.isNullOrEmpty(command);
+	@ModifyExpressionValue(
+		method = "handleSetCommandBlock",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/util/StringUtil;isNullOrEmpty(Ljava/lang/String;)Z")
+	)
+	private boolean hideBlockSuccessMessage(final boolean original, final ServerboundSetCommandBlockPacket packet) {
+		return original || isMultilineCommand(packet.getCommand());
 	}
 
-	@Redirect(method = "handleSetCommandMinecart", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/StringUtil;isNullOrEmpty(Ljava/lang/String;)Z"))
-	private boolean hideMinecartSuccessMessage(final String command) {
-		return isMultilineCommand(command) || StringUtil.isNullOrEmpty(command);
+	@ModifyExpressionValue(
+		method = "handleSetCommandMinecart",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/util/StringUtil;isNullOrEmpty(Ljava/lang/String;)Z")
+	)
+	private boolean hideMinecartSuccessMessage(final boolean original, final ServerboundSetCommandMinecartPacket packet) {
+		return original || isMultilineCommand(packet.getCommand());
 	}
 
 	@Unique

@@ -19,6 +19,16 @@ When a command block is cleared, its function is cleared as well.
 - You can now use `Ctrl+Z` and `Ctrl+Y` to undo and redo in the command block input box.
 - This mod works great with NBT Autocomplete, which is pretty awesome!
 
+## Building
+
+The project uses [Stonecutter](https://stonecutter.kikugie.dev/) to produce one jar per Minecraft version from a single source tree.
+
+```bash
+./gradlew build
+```
+
+This builds every configured version; artifacts are written to `versions/<version>/build/libs/`. For development, the Stonecutter IDEA plugin can switch the active version, and `./gradlew :runClient` launches that version.
+
 ## License
 
 MIT License

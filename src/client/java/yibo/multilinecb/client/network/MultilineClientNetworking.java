@@ -27,7 +27,11 @@ public final class MultilineClientNetworking {
                 MultilineCommandRegistry.unregister(payload.kind(), payload.targetId());
             }
 
+            //? if >=26.2 {
             Screen screen = Minecraft.getInstance().gui.screen();
+            //?} else {
+            /*Screen screen = Minecraft.getInstance().screen;
+            *///?}
             if (screen instanceof CommandBlockScreenAccess access && screen instanceof MultilineContentTarget target
                 && payload.kind().equals(access.multilinecb$getKind())
                 && payload.targetId().equals(access.multilinecb$getTargetId())) {

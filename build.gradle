@@ -1,53 +1,66 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom'
 	id 'maven-publish'
 }
 
+def modVersion = project.property('version')
+version = "${modVersion}+${project.minecraft_version}"
+
+base {
+	archivesName = 'multilinecb'
+}
+
 repositories {
-    maven {
-        name = "Modrinth"
-        url = "https://api.modrinth.com/maven"
-        content {
-            includeGroup "maven.modrinth"
-        }
-    }
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content {
+			includeGroup 'maven.modrinth'
+		}
+	}
 }
 
 loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		"multilinecb" {
+		'multilinecb' {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
 	}
 
-    runs {
-        client {
-            programArgs "--username", "Yibo", "--uuid", "12345678-1234-5678-1234-567812345678"
-        }
-    }
+	runs {
+		client {
+			runDir = '../../run'
+			programArgs '--username', 'Yibo', '--uuid', '12345678-1234-5678-1234-567812345678'
+		}
+		server {
+			runDir = '../../run'
+		}
+	}
 }
 
 dependencies {
-	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-    runtimeOnly "maven.modrinth:nbt-autocomplete:2.1-fabric-26.3"
-    runtimeOnly "maven.modrinth:modmenu:21.0.2"
+	runtimeOnly "maven.modrinth:nbt-autocomplete:${project.nbtac_version}"
+	runtimeOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 }
 
-processResources {
-	def version = project.version
-	inputs.property "version", version
+def modVersionValue = project.version
+def minecraftRange = project.minecraft_range
+def loaderRange = project.loader_range
 
-	filesMatching("fabric.mod.json") {
-		expand "version": version
+processResources {
+	inputs.property 'version', modVersionValue
+	inputs.property 'minecraft_range', minecraftRange
+	inputs.property 'loader_range', loaderRange
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': modVersionValue, 'minecraft_range': minecraftRange, 'loader_range': loaderRange
 	}
 }
 
@@ -56,9 +69,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
 	sourceCompatibility = JavaVersion.VERSION_25
@@ -66,23 +76,20 @@ java {
 }
 
 jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
+	inputs.property 'projectName', 'multilinecb'
 
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_multilinecb" }
 	}
 }
 
-// configure the maven publication
 publishing {
 	publications {
-		create("mavenJava", MavenPublication) {
+		create('mavenJava', MavenPublication) {
 			from components.java
 		}
 	}
 
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
 	repositories {
 	}
 }

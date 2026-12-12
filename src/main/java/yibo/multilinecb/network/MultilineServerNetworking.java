@@ -14,12 +14,22 @@ public final class MultilineServerNetworking {
     }
 
     public static void register() {
+        //? if >=26.3 {
         PayloadTypeRegistry.serverboundPlay().registerLarge(
             SavePayload.TYPE, SavePayload.CODEC, 1 << 20,
             PayloadTypeRegistry.Predicates.SERVERBOUND_CAN_USE_COMMAND_BLOCKS);
+        //?} else {
+        /*PayloadTypeRegistry.serverboundPlay().registerLarge(
+            SavePayload.TYPE, SavePayload.CODEC, 1 << 20);
+        *///?}
+        //? if >=26.3 {
         PayloadTypeRegistry.serverboundPlay().registerLarge(
             RequestPayload.TYPE, RequestPayload.CODEC, 1 << 16,
             PayloadTypeRegistry.Predicates.SERVERBOUND_CAN_USE_COMMAND_BLOCKS);
+        //?} else {
+        /*PayloadTypeRegistry.serverboundPlay().registerLarge(
+            RequestPayload.TYPE, RequestPayload.CODEC, 1 << 16);
+        *///?}
         PayloadTypeRegistry.clientboundPlay().registerLarge(
             ContentPayload.TYPE, ContentPayload.CODEC, 1 << 20);
         PayloadTypeRegistry.clientboundPlay().register(
