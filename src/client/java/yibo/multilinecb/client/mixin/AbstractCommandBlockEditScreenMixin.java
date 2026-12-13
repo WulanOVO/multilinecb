@@ -21,7 +21,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.BaseCommandBlock;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,6 +36,10 @@ import yibo.multilinecb.client.gui.MultilineCommandEdit;
 import yibo.multilinecb.client.network.MultilineClientNetworking;
 import yibo.multilinecb.client.network.MultilineContentTarget;
 import yibo.multilinecb.registry.MultilineCommandRegistry;
+
+//? if >=26.4 {
+import net.minecraft.client.gui.components.AbstractCycleButton;
+//?}
 
 /**
  * Replaces the single-line command field with a multi-line editor. The original
@@ -123,7 +126,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         this.commandEdit.setVisible(false);
 
         // Lower control block placement: previous output, mode controls, Done/Cancel.
-        int lowerShift = Mth.clamp((this.height - this.doneButton.getY() - 20) / 4, 0, 40);
+        int lowerShift = Math.clamp((this.height - this.doneButton.getY() - 20) / 4, 0, 40);
         for (GuiEventListener child : this.children()) {
             if (!(child instanceof AbstractWidget widget)) {
                 continue;
@@ -153,9 +156,17 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         OutputMode initial = enhanced ? OutputMode.ENHANCED
             : (this.getCommandBlock().isTrackOutput() ? OutputMode.TRACK_ON : OutputMode.TRACK_OFF);
         this.enhancedAvailable = enhanced;
-        this.outputButton.visible = false;
+        //? if >=26.4 {
+        this.outputButton.setVisible(false);
+        //?} else {
+        /*this.outputButton.visible = false;
+        *///?}
         this.outputButton.active = false;
-        CycleButton.ValueListSupplier<OutputMode> modes = new CycleButton.ValueListSupplier<>() {
+        //? if >=26.4 {
+        AbstractCycleButton.ValueListSupplier<OutputMode> modes = new AbstractCycleButton.ValueListSupplier<>() {
+        //?} else {
+        /*CycleButton.ValueListSupplier<OutputMode> modes = new CycleButton.ValueListSupplier<>() {
+        *///?}
             @Override
             public @NonNull List<OutputMode> getSelectedList() {
                 return outputModeValues();
@@ -178,7 +189,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             );
         this.addRenderableWidget(this.outputModeButton);
 
-        int boxHeight = Mth.clamp(this.previousRowY - 80, 70, 170);
+        int boxHeight = Math.clamp(this.previousRowY - 80, 70, 170);
         this.normalX = this.width / 2 - 150;
         this.normalY = 50;
         this.normalWidth = 300;
@@ -267,8 +278,13 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             for (GuiEventListener child : this.children()) {
                 if (child instanceof AbstractWidget widget && widget != this.multilineEdit &&
                     widget != this.fullscreenButton) {
-                    this.hiddenWidgets.put(widget, widget.visible);
+                    //? if >=26.4 {
+                    this.hiddenWidgets.put(widget, widget.isVisible());
+                    widget.setVisible(false);
+                    //?} else {
+                    /*this.hiddenWidgets.put(widget, widget.visible);
                     widget.visible = false;
+                    *///?}
                 }
             }
             int margin = 8;
@@ -277,7 +293,11 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             this.multilineEdit.setHeight(Math.max(40, this.height - margin - this.normalY));
         } else {
             for (Map.Entry<AbstractWidget, Boolean> entry : this.hiddenWidgets.entrySet()) {
-                entry.getKey().visible = entry.getValue();
+                //? if >=26.4 {
+                entry.getKey().setVisible(entry.getValue());
+                //?} else {
+                /*entry.getKey().visible = entry.getValue();
+                *///?}
             }
             this.hiddenWidgets.clear();
             this.multilineEdit.setX(this.normalX);
@@ -421,10 +441,18 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         }
     }
 
+    //? if >=26.4 {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void extractLayeredRenderState(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+        super.extractRenderState(graphics);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    //?} else {
+    /*@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void extractLayeredRenderState(
         final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a, final CallbackInfo ci) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
+    *///?}
         graphics.centeredText(this.font, Component.translatable("advMode.setCommand"), this.width / 2, 20, -1);
         int labelX = this.multilineEdit != null ? this.multilineEdit.getX() + 1 : this.width / 2 - 150 + 1;
         Component commandLabel = Component.translatable("advMode.command");
@@ -455,7 +483,11 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
                     this.previousRowY - 10,
                     -6250336
                 );
-                this.previousEdit.extractRenderState(graphics, mouseX, mouseY, a);
+                //? if >=26.4 {
+                this.previousEdit.extractRenderState(graphics);
+                //?} else {
+                /*this.previousEdit.extractRenderState(graphics, mouseX, mouseY, a);
+                *///?}
             }
 
             this.multilineEdit.refreshSuggestionPosition();
@@ -483,8 +515,12 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         }
 
         @Override
-        protected void extractContents(
+        //? if >=26.4 {
+        protected void extractContents(final @NonNull GuiGraphicsExtractor graphics) {
+        //?} else {
+        /*protected void extractContents(
             final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+        *///?}
             int color = this.isHovered() ? -256 : -1;
             int x = this.getX();
             int y = this.getY();
@@ -592,7 +628,11 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         }
 
         @Override
-        public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+        //? if >=26.4 {
+        public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics) {
+        //?} else {
+        /*public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+        *///?}
         }
 
         @Override

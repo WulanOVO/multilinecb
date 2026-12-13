@@ -9,7 +9,9 @@
 		"FunctionCustomExecutorMixin",
 		"LevelChunkRemovalMixin",
 		"EntityRemovalMixin",
-		"CommandBlockMessageMixin"
+		"CommandBlockMessageMixin",
+		"ServerFunctionManagerAccessor",
+		"ServerFunctionLibraryAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

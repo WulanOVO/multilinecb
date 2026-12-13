@@ -10,7 +10,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractScrollArea;
@@ -20,16 +19,20 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+
+//? if >=26.4 {
+import net.minecraft.client.gui.GuiPipeline;
+//?} else {
+/*import net.minecraft.client.renderer.RenderPipelines;
+*///?}
 
 /**
  * Command block input area where every physical line is an independent command.
@@ -117,7 +120,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     /** Physical lines joined by trailing backslashes, parsed as the single command the data pack will run. */
     private record ContinuationGroup(
         int first, int last, String text, int[] logicalStart, int[] trimmedLeading,
-        int[] trimmedTrailing, @Nullable ParseResults<ClientSuggestionProvider> parse,
+        int[] trimmedTrailing, @Nullable ParseResults<?> parse,
         boolean comment
     ) {
         private int logicalPosition(final int relativeLine, final int col, final int lineLength) {
@@ -126,12 +129,12 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
                 relativeLine + 1 < this.logicalStart.length ? this.logicalStart[relativeLine + 1] : this.text.length();
             int from = this.trimmedLeading[relativeLine];
             int to = Math.max(from, lineLength - this.trimmedTrailing[relativeLine]);
-            return Mth.clamp(start + Mth.clamp(col - from, 0, to - from), start, end);
+            return Math.clamp(start + Math.clamp(col - from, 0, to - from), start, end);
         }
 
         /** Returns {@code {relative line, column}} for a position in the joined command. */
         private int[] physicalPosition(final int logicalIndex) {
-            int index = Mth.clamp(logicalIndex, 0, this.text.length());
+            int index = Math.clamp(logicalIndex, 0, this.text.length());
             for (int i = 0; i < this.logicalStart.length; i++) {
                 int end = i + 1 < this.logicalStart.length ? this.logicalStart[i + 1] : this.text.length();
                 if (index < end || i == this.logicalStart.length - 1) {
@@ -338,13 +341,20 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
 
             int last = line - 1;
             boolean comment = !command.isEmpty() && command.charAt(0) == '#';
-            ParseResults<ClientSuggestionProvider> parse = null;
+            ParseResults<?> parse = null;
             if (!comment && last > first && Minecraft.getInstance().player != null) {
                 try {
-                    parse = Minecraft.getInstance().player.connection.getCommands().parse(
+                    //? if >=26.4 {
+                    parse = Minecraft.getInstance().player.connection.commandSuggestions().parse(
+                        new StringReader(command.toString()),
+                        Minecraft.getInstance().player.connection.getSuggestionsProvider()
+                    ).parseResults();
+                    //?} else {
+                    /*parse = Minecraft.getInstance().player.connection.getCommands().parse(
                         new StringReader(command.toString()),
                         Minecraft.getInstance().player.connection.getSuggestionsProvider()
                     );
+                    *///?}
                 } catch (RuntimeException _) {
                 }
             }
@@ -403,9 +413,9 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         for (int i = 0; i < count; i++) {
             int start = group.logicalStart[i];
             int end = i + 1 < count ? group.logicalStart[i + 1] : oldLength;
-            int newStart = Mth.clamp(start + (start > anchor ? delta : 0), 0, value.length());
+            int newStart = Math.clamp(start + (start > anchor ? delta : 0), 0, value.length());
             boolean shiftEnd = end > anchor || (i == count - 1 && logicalCursor == oldLength);
-            int newEnd = Mth.clamp(end + (shiftEnd ? delta : 0), newStart, value.length());
+            int newEnd = Math.clamp(end + (shiftEnd ? delta : 0), newStart, value.length());
             String line = this.lines.get(group.first + i);
             String leading = line.substring(0, Math.min(group.trimmedLeading[i], line.length()));
             this.lines.set(group.first + i, leading + value.substring(newStart, newEnd) + (i < count - 1 ? "\\" : ""));
@@ -428,7 +438,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             this.horizontalScroll = 0;
             return;
         }
-        int caretCol = Mth.clamp(this.cursorCol, 0, this.lines.get(this.cursorLine).length());
+        int caretCol = Math.clamp(this.cursorCol, 0, this.lines.get(this.cursorLine).length());
         int caretOffset = this.font.width(this.lines.get(this.cursorLine).substring(0, caretCol));
         if (caretCol == this.lines.get(this.cursorLine).length()) {
             caretOffset += this.suggestionWidth(this.cursorLine);
@@ -474,7 +484,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     }
 
     private void setHorizontalScroll(final int scroll) {
-        this.horizontalScroll = Mth.clamp(scroll, 0, this.maxHorizontalScroll());
+        this.horizontalScroll = Math.clamp(scroll, 0, this.maxHorizontalScroll());
     }
 
     private int textLeft() {
@@ -482,10 +492,10 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     }
 
     private int horizontalThumbWidth() {
-        return Mth.clamp(
+        return Math.clamp(
             (int) ((float) (this.width * this.width) / this.contentWidth()),
             SCROLLBAR_SETTINGS.scrollbarMinHeight(),
-            this.width - 8
+            Math.max(this.width - 8, SCROLLBAR_SETTINGS.scrollbarMinHeight())
         );
     }
 
@@ -514,10 +524,10 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
 
     /** Normalizes a selection regardless of which end the caret is on. */
     private SelectionRange selectionRange() {
-        int startLine = Mth.clamp(this.selectLine, 0, this.lines.size() - 1);
-        int endLine = Mth.clamp(this.cursorLine, 0, this.lines.size() - 1);
-        int startCol = Mth.clamp(this.selectCol, 0, this.lines.get(startLine).length());
-        int endCol = Mth.clamp(this.cursorCol, 0, this.lines.get(endLine).length());
+        int startLine = Math.clamp(this.selectLine, 0, this.lines.size() - 1);
+        int endLine = Math.clamp(this.cursorLine, 0, this.lines.size() - 1);
+        int startCol = Math.clamp(this.selectCol, 0, this.lines.get(startLine).length());
+        int endCol = Math.clamp(this.cursorCol, 0, this.lines.get(endLine).length());
         boolean forward = startLine < endLine || (startLine == endLine && startCol <= endCol);
         return forward
             ? new SelectionRange(startLine, startCol, endLine, endCol)
@@ -659,7 +669,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             this.selectCol = this.cursorCol;
         }
 
-        int target = Mth.clamp(this.cursorLine + delta, 0, this.lines.size() - 1);
+        int target = Math.clamp(this.cursorLine + delta, 0, this.lines.size() - 1);
         this.cursorCol = Math.min(this.cursorCol, this.lines.get(target).length());
         this.cursorLine = target;
         if (!extendSelection) {
@@ -781,8 +791,8 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         } finally {
             this.suppressHistory = false;
         }
-        this.cursorLine = Mth.clamp(snapshot.line(), 0, this.lines.size() - 1);
-        this.cursorCol = Mth.clamp(snapshot.col(), 0, this.lines.get(this.cursorLine).length());
+        this.cursorLine = Math.clamp(snapshot.line(), 0, this.lines.size() - 1);
+        this.cursorCol = Math.clamp(snapshot.col(), 0, this.lines.get(this.cursorLine).length());
         this.clearSelection();
         this.activeSuggestions().hide();
         this.updateAll();
@@ -872,7 +882,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     private void seekCursorScreen(final double x, final double y) {
         double localX = x - this.getX() - this.innerPadding() + this.horizontalScroll;
         double localY = y - this.getY() - this.innerPadding() + this.scrollAmount();
-        this.cursorLine = Mth.clamp((int) (localY / LINE_HEIGHT), 0, this.lines.size() - 1);
+        this.cursorLine = Math.clamp((int) (localY / LINE_HEIGHT), 0, this.lines.size() - 1);
         this.cursorCol = this.font.plainSubstrByWidth(this.lines.get(this.cursorLine), Math.max(0, (int) localX))
             .length();
     }
@@ -917,13 +927,22 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
     /** Drawn by the screen after every widget so the popup is never covered by other controls. */
     public void renderOverlay(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
         if (this.visible) {
-            this.activeSuggestions().extractRenderState(graphics, mouseX, mouseY);
+            //? if >=26.4 {
+            this.activeSuggestions().extractRenderState(graphics);
+            //?} else {
+            /*this.activeSuggestions().extractRenderState(graphics, mouseX, mouseY);
+            *///?}
         }
     }
 
+    //? if >=26.4 {
     @Override
+    protected void extractContents(final @NonNull GuiGraphicsExtractor graphics) {
+    //?} else {
+    /*@Override
     protected void extractContents(
         final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+    *///?}
         int innerLeft = this.getInnerLeft();
         int drawTop = this.getInnerTop();
         int textLeft = this.textLeft();
@@ -931,7 +950,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         boolean showCursor = this.isFocused() && TextCursorUtils.isCursorVisible(Util.getMillis() - this.focusedTime);
 
         String caretLineText = this.lines.get(this.cursorLine);
-        int caretCol = Mth.clamp(this.cursorCol, 0, caretLineText.length());
+        int caretCol = Math.clamp(this.cursorCol, 0, caretLineText.length());
         int caretX = textLeft + this.font.width(
             this.format(this.entries.get(this.cursorLine), caretLineText.substring(0, caretCol), 0)
         );
@@ -995,13 +1014,37 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         }
 
         if (this.capturesInput() && caretVisible) {
-            int imeX = Mth.clamp(caretX, innerLeft, innerLeft + innerWidth - 1);
+            int imeX = Math.clamp(caretX, innerLeft, innerLeft + innerWidth - 1);
             Minecraft.getInstance().textInputManager().setTextInputArea(
                 imeX, caretY, imeX + 1, caretY + LINE_HEIGHT + 1);
         }
     }
 
+    //? if >=26.4 {
     @Override
+    protected void extractScrollbar(final @NonNull GuiGraphicsExtractor graphics) {
+        super.extractScrollbar(graphics);
+        int maxScroll = this.maxHorizontalScroll();
+        if (maxScroll == 0) {
+            return;
+        }
+
+        int barY = this.horizontalBarY();
+        int barHeight = this.scrollbarWidth();
+        int thumbWidth = this.horizontalThumbWidth();
+        int thumbX = this.getX() + (int) (this.horizontalScroll * (this.width - thumbWidth) / (double) maxScroll);
+        graphics.blitSprite(
+            GuiPipeline.TEXTURED, SCROLLBAR_SETTINGS.backgroundSprite(), this.getX(), barY, this.width,
+            barHeight
+        );
+        graphics.blitSprite(
+            GuiPipeline.TEXTURED, SCROLLBAR_SETTINGS.scrollerSprite(), thumbX, barY, thumbWidth, barHeight);
+        if (this.isOverHorizontalScrollbar(graphics.mouseX(), graphics.mouseY())) {
+            graphics.requestCursor(this.draggingScrollbar ? CursorTypes.RESIZE_EW : CursorTypes.POINTING_HAND);
+        }
+    }
+    //?} else {
+    /*@Override
     protected void extractScrollbar(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
         super.extractScrollbar(graphics, mouseX, mouseY);
         int maxScroll = this.maxHorizontalScroll();
@@ -1023,6 +1066,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             graphics.requestCursor(this.draggingScrollbar ? CursorTypes.RESIZE_EW : CursorTypes.POINTING_HAND);
         }
     }
+    *///?}
 
     private FormattedCharSequence format(final LineEntry entry, final String text, final int offset) {
         ContinuationGroup group = entry.group;
@@ -1111,11 +1155,11 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             if (this.continued()) {
                 int[] pos = this.group.physicalPosition(charIndex);
                 String line = lines.get(this.group.first + pos[0]);
-                int col = Mth.clamp(pos[1], 0, line.length());
+                int col = Math.clamp(pos[1], 0, line.length());
                 return textLeft() + font.width(line.substring(0, col));
             }
             String line = this.getValue();
-            int clamped = Mth.clamp(charIndex, 0, line.length());
+            int clamped = Math.clamp(charIndex, 0, line.length());
             return textLeft() + font.width(line.substring(0, clamped));
         }
 
@@ -1160,13 +1204,13 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             if (this.continued()) {
                 int[] pos = this.group.physicalPosition(position);
                 cursorLine = this.group.first + pos[0];
-                cursorCol = Mth.clamp(pos[1], 0, lines.get(cursorLine).length());
+                cursorCol = Math.clamp(pos[1], 0, lines.get(cursorLine).length());
                 clearSelection();
                 updateAll();
                 return;
             }
             cursorLine = this.index;
-            cursorCol = Mth.clamp(position, 0, this.getValue().length());
+            cursorCol = Math.clamp(position, 0, this.getValue().length());
             clearSelection();
             updateAll();
         }
@@ -1176,11 +1220,11 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
             if (this.continued()) {
                 int[] pos = this.group.physicalPosition(position);
                 cursorLine = this.group.first + pos[0];
-                cursorCol = Mth.clamp(pos[1], 0, lines.get(cursorLine).length());
+                cursorCol = Math.clamp(pos[1], 0, lines.get(cursorLine).length());
                 return;
             }
             cursorLine = this.index;
-            cursorCol = Mth.clamp(position, 0, this.getValue().length());
+            cursorCol = Math.clamp(position, 0, this.getValue().length());
         }
 
         @Override

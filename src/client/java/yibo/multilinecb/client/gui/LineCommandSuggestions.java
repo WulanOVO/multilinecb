@@ -4,7 +4,6 @@ import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.context.CommandContextBuilder;
@@ -36,21 +35,26 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.commands.ArgumentVisitor;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.ArgumentVisitor.Output;
 import net.minecraft.commands.arguments.MessageArgument.Message;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+
+//? if >=26.4 {
+import net.minecraft.commands.SuggestionBox;
+//?} else {
+/*import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SharedSuggestionProvider;
+*///?}
 
 public class LineCommandSuggestions {
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("(\\s+)");
@@ -88,7 +92,11 @@ public class LineCommandSuggestions {
     private final List<FormattedCharSequence> commandUsage = Lists.newArrayList();
     private int commandUsagePosition;
     private int commandUsageWidth;
-    private @Nullable ParseResults<ClientSuggestionProvider> currentParse;
+    //? if >=26.4 {
+    private @Nullable SuggestionBox.Result currentParse;
+    //?} else {
+    /*private @Nullable ParseResults<ClientSuggestionProvider> currentParse;
+    *///?}
     private @Nullable CompletableFuture<Suggestions> pendingSuggestions;
     private LineCommandSuggestions.@Nullable SuggestionsList suggestions;
     private NbtacCompat.Meta nbtacMeta = NbtacCompat.EMPTY;
@@ -169,7 +177,7 @@ public class LineCommandSuggestions {
     private int calculateSuggestionX() {
         int viewportLeft = this.input.getViewportLeft();
         int maxX = viewportLeft + this.input.getInnerWidth() - this.suggestionWidth;
-        return Mth.clamp(this.input.getScreenX(this.suggestionAnchor), viewportLeft, Math.max(viewportLeft, maxX));
+        return Math.clamp(this.input.getScreenX(this.suggestionAnchor), viewportLeft, Math.max(viewportLeft, maxX));
     }
 
     public void setAllowSuggestions(final boolean allowSuggestions) {
@@ -194,7 +202,7 @@ public class LineCommandSuggestions {
     }
 
     public boolean mouseScrolled(final double scroll) {
-        return this.suggestions != null && this.suggestions.mouseScrolled(Mth.clamp(scroll, -1.0, 1.0));
+        return this.suggestions != null && this.suggestions.mouseScrolled(Math.clamp(scroll, -1.0, 1.0));
     }
 
     public boolean mouseClicked(final MouseButtonEvent event) {
@@ -269,7 +277,11 @@ public class LineCommandSuggestions {
             return;
         }
         String command = this.input.getValue();
-        if (this.currentParse != null && !this.currentParse.getReader().getString().equals(command)) {
+        //? if >=26.4 {
+        if (this.currentParse != null && !this.currentParse.parseResults().getReader().getString().equals(command)) {
+        //?} else {
+        /*if (this.currentParse != null && !this.currentParse.getReader().getString().equals(command)) {
+        *///?}
             this.currentParse = null;
             this.currentParseIsCommand = false;
             this.currentParseIsMessage = false;
@@ -290,7 +302,25 @@ public class LineCommandSuggestions {
         boolean isCommand = this.commandsOnly || startsWithSlash;
         int cursorPosition = this.input.getCursorPosition();
         if (isCommand) {
-            CommandDispatcher<ClientSuggestionProvider> commands = this.minecraft.player.connection.getCommands();
+            //? if >=26.4 {
+            SuggestionBox suggestionBox = this.minecraft.player.connection.commandSuggestions();
+            if (this.currentParse == null) {
+                this.currentParse = suggestionBox.parse(reader, this.minecraft.player.connection.getSuggestionsProvider());
+                this.currentParseIsCommand = true;
+                this.currentParseIsMessage = hasMessageArguments(this.currentParse.parseResults());
+            }
+
+            int parseStart = this.onlyShowIfCursorPastError ? reader.getCursor() : 1;
+            if (cursorPosition >= parseStart && (this.suggestions == null || !this.keepSuggestions)) {
+                this.pendingSuggestions = this.currentParse.computeSuggestions(cursorPosition);
+                this.pendingSuggestions.thenAccept(suggestionResult -> {
+                    if (this.pendingSuggestions.isDone()) {
+                        this.updateUsageInfo(this.currentParse.parseResults(), suggestionResult);
+                    }
+                });
+            }
+            //?} else {
+            /*CommandDispatcher<ClientSuggestionProvider> commands = this.minecraft.player.connection.getCommands();
             if (this.currentParse == null) {
                 this.currentParse = commands.parse(reader, this.minecraft.player.connection.getSuggestionsProvider());
                 this.currentParseIsCommand = true;
@@ -306,14 +336,22 @@ public class LineCommandSuggestions {
                     }
                 });
             }
+            *///?}
         } else if (!command.isBlank()) {
             this.currentParseIsMessage = true;
             String partialCommand = command.substring(0, cursorPosition);
             int lastWord = getLastWordIndex(partialCommand);
+            //? if >=26.4 {
             Collection<String> nonCommandSuggestions = this.minecraft.player.connection.getSuggestionsProvider()
+                .customTabSuggestions();
+            this.pendingSuggestions = net.minecraft.commands.suggestions.SuggestionContext.suggest(
+                nonCommandSuggestions, new SuggestionsBuilder(partialCommand, lastWord));
+            //?} else {
+            /*Collection<String> nonCommandSuggestions = this.minecraft.player.connection.getSuggestionsProvider()
                 .getCustomTabSuggestions();
             this.pendingSuggestions = SharedSuggestionProvider.suggest(
                 nonCommandSuggestions, new SuggestionsBuilder(partialCommand, lastWord));
+            *///?}
             if (this.currentParseIsMessage && !this.messagesAllowed) {
                 this.commandUsage.add(MESSAGES_NOT_ALLOWED_TEXT.getVisualOrderText());
             }
@@ -325,14 +363,14 @@ public class LineCommandSuggestions {
         }
     }
 
-    private static boolean hasMessageArguments(final ParseResults<ClientSuggestionProvider> parseResults) {
-        class Visitor implements Output<ClientSuggestionProvider> {
+    private static <S> boolean hasMessageArguments(final ParseResults<S> parseResults) {
+        class Visitor implements Output<S> {
             private boolean foundMessageArgument;
 
             public <T> void accept(
-                final @NonNull CommandContextBuilder<ClientSuggestionProvider> context,
-                final @NonNull ArgumentCommandNode<ClientSuggestionProvider, T> argument,
-                final @Nullable ParsedArgument<ClientSuggestionProvider, T> value
+                final @NonNull CommandContextBuilder<S> context,
+                final @NonNull ArgumentCommandNode<S, T> argument,
+                final @Nullable ParsedArgument<S, T> value
             ) {
                 this.foundMessageArgument =
                     this.foundMessageArgument | (value != null && value.getResult() instanceof Message);
@@ -369,7 +407,7 @@ public class LineCommandSuggestions {
     }
 
     private void updateUsageInfo(
-        final ParseResults<ClientSuggestionProvider> currentParse, final Suggestions suggestions) {
+        final ParseResults<?> currentParse, final Suggestions suggestions) {
         if (this.comment) {
             return;
         }
@@ -378,7 +416,7 @@ public class LineCommandSuggestions {
             if (suggestions.isEmpty() && !currentParse.getExceptions().isEmpty()) {
                 int literals = 0;
 
-                for (Entry<CommandNode<ClientSuggestionProvider>, CommandSyntaxException> entry : currentParse.getExceptions()
+                for (Entry<? extends CommandNode<?>, CommandSyntaxException> entry : currentParse.getExceptions()
                     .entrySet()) {
                     CommandSyntaxException exception = entry.getValue();
                     if (exception.getType() == CommandSyntaxException.BUILT_IN_EXCEPTIONS.literalIncorrect()) {
@@ -398,7 +436,7 @@ public class LineCommandSuggestions {
             }
         }
 
-        SuggestionContext<ClientSuggestionProvider> suggestionContextAtCursor = currentParse.getContext()
+        var suggestionContextAtCursor = currentParse.getContext()
             .findSuggestionContext(this.input.getCursorPosition());
         if (this.commandUsage.isEmpty()) {
             List<FormattedCharSequence> usageEntries = this.fillNodeUsage(suggestionContextAtCursor, USAGE_FORMAT);
@@ -419,9 +457,9 @@ public class LineCommandSuggestions {
 
         this.recomputeUsageBoxWidth();
         if (!this.commandUsage.isEmpty()) {
-            this.commandUsagePosition = Mth.clamp(
+            this.commandUsagePosition = Math.clamp(
                 this.input.getScreenX(suggestionContextAtCursor.startPos), 0,
-                this.input.getScreenX(0) + this.input.getInnerWidth() - this.commandUsageWidth
+                Math.max(this.input.getScreenX(0) + this.input.getInnerWidth() - this.commandUsageWidth, 0)
             );
         } else {
             this.commandUsagePosition = 0;
@@ -433,16 +471,23 @@ public class LineCommandSuggestions {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private List<FormattedCharSequence> fillNodeUsage(
-        final SuggestionContext<ClientSuggestionProvider> suggestionContext, final Style usageFormat) {
-        Map<CommandNode<ClientSuggestionProvider>, String> usage = this.minecraft
-            .player
-            .connection
-            .getCommands()
-            .getSmartUsage(suggestionContext.parent, this.minecraft.player.connection.getSuggestionsProvider());
+        final SuggestionContext<?> suggestionContext, final Style usageFormat) {
+        //? if >=26.4 {
+        Map<? extends CommandNode<?>, String> usage = this.minecraft.player.connection.commandSuggestions()
+            .getSmartUsage(
+                (CommandNode<net.minecraft.commands.suggestions.SuggestionContext>) suggestionContext.parent,
+                this.minecraft.player.connection.getSuggestionsProvider());
+        //?} else {
+        /*Map<? extends CommandNode<?>, String> usage = this.minecraft.player.connection.getCommands()
+            .getSmartUsage(
+                (CommandNode<ClientSuggestionProvider>) suggestionContext.parent,
+                this.minecraft.player.connection.getSuggestionsProvider());
+        *///?}
         List<FormattedCharSequence> lines = new ArrayList<>();
 
-        for (Entry<CommandNode<ClientSuggestionProvider>, String> entry : usage.entrySet()) {
+        for (Entry<? extends CommandNode<?>, String> entry : usage.entrySet()) {
             if (!(entry.getKey() instanceof LiteralCommandNode)) {
                 lines.add(FormattedCharSequence.forward(entry.getValue(), usageFormat));
             }
@@ -462,12 +507,16 @@ public class LineCommandSuggestions {
     }
 
     public @Nullable FormattedCharSequence formatChat(final String text, final int offset) {
-        return this.currentParse != null ? formatWithParse(this.currentParse, text, offset, 0) : null;
+        //? if >=26.4 {
+        return this.currentParse != null ? formatWithParse(this.currentParse.parseResults(), text, offset, 0) : null;
+        //?} else {
+        /*return this.currentParse != null ? formatWithParse(this.currentParse, text, offset, 0) : null;
+        *///?}
     }
 
     /** Formats a slice of a command parsed elsewhere, shifting parse ranges into the slice. */
     public FormattedCharSequence formatWithParse(
-        final ParseResults<ClientSuggestionProvider> parse, final String text, final int offset, final int parseOffset
+        final ParseResults<?> parse, final String text, final int offset, final int parseOffset
     ) {
         return formatText(parse, text, offset, parseOffset);
     }
@@ -477,18 +526,18 @@ public class LineCommandSuggestions {
     }
 
     private static FormattedCharSequence formatText(
-        final ParseResults<ClientSuggestionProvider> currentParse, final String text, final int offset,
+        final ParseResults<?> currentParse, final String text, final int offset,
         final int parseOffset
     ) {
         List<FormattedCharSequence> parts = Lists.newArrayList();
         int unformattedStart = 0;
         int nextColor = -1;
-        CommandContextBuilder<ClientSuggestionProvider> context = currentParse.getContext().getLastChild();
+        CommandContextBuilder<?> context = currentParse.getContext().getLastChild();
         if (context == null) {
             return FormattedCharSequence.forward(text, LITERAL_STYLE);
         }
 
-        for (ParsedArgument<ClientSuggestionProvider, ?> argument : context.getArguments().values()) {
+        for (ParsedArgument<?, ?> argument : context.getArguments().values()) {
             if (++nextColor >= ARGUMENT_STYLES.size()) {
                 nextColor = 0;
             }
@@ -522,7 +571,13 @@ public class LineCommandSuggestions {
         return FormattedCharSequence.composite(parts);
     }
 
-    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+    //? if >=26.4 {
+    public void extractRenderState(final GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    //?} else {
+    /*public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+    *///?}
         if (this.comment) {
             return;
         }
@@ -707,7 +762,7 @@ public class LineCommandSuggestions {
             int mouseY = (int) LineCommandSuggestions.this.minecraft.mouseHandler.getScaledYPos(
                 LineCommandSuggestions.this.minecraft.getWindow());
             if (this.rect.contains(mouseX, mouseY)) {
-                this.offset = Mth.clamp(
+                this.offset = Math.clamp(
                     (int) (this.offset - scroll), 0, Math.max(
                         this.suggestionList.size() - LineCommandSuggestions.this.suggestionLineLimit, 0)
                 );
@@ -751,12 +806,12 @@ public class LineCommandSuggestions {
             int first = this.offset;
             int last = this.offset + LineCommandSuggestions.this.suggestionLineLimit - 1;
             if (this.current < first) {
-                this.offset = Mth.clamp(
+                this.offset = Math.clamp(
                     this.current, 0, Math.max(
                         this.suggestionList.size() - LineCommandSuggestions.this.suggestionLineLimit, 0)
                 );
             } else if (this.current > last) {
-                this.offset = Mth.clamp(
+                this.offset = Math.clamp(
                     this.current + LineCommandSuggestions.this.lineStartOffset -
                     LineCommandSuggestions.this.suggestionLineLimit,
                     0,

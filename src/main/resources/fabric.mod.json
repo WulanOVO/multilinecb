@@ -9,6 +9,10 @@
 	],
 	"license": "MIT",
 	"icon": "assets/multilinecb/icon.png",
+    "contact": {
+        "homepage": "https://modrinth.com/mod/multilinecb",
+        "sources": "https://github.com/WulanOVO/multilinecb"
+    },
 	"environment": "*",
 	"entrypoints": {
 		"main": [
