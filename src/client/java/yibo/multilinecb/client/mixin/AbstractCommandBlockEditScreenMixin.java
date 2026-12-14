@@ -238,11 +238,14 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Unique
     private void updateOutputModes() {
-        if (this.outputModeButton == null) {
+        if (this.outputModeButton == null || this.multilineEdit == null) {
             return;
         }
-        boolean available = this.multilineEdit != null
-            && MultilineCommandRegistry.isMultiline(this.multilineEdit.getValue());
+        String text = this.multilineEdit.getValue();
+        if (text.isEmpty()) {
+            return;
+        }
+        boolean available = MultilineCommandRegistry.isMultiline(text);
         if (available == this.enhancedAvailable) {
             return;
         }
@@ -406,8 +409,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         boolean created = !MultilineCommandRegistry.contains(kind, targetId);
         String functionCommand = MultilineCommandRegistry.register(kind, targetId, text);
         this.commandEdit.setValue(functionCommand);
-        MultilineClientNetworking.save(kind, targetId, text,
-            MultilineCommandRegistry.isOutputPassthrough(kind, targetId));
+        boolean passthrough = this.outputModeButton != null
+            && this.outputModeButton.getValue() == OutputMode.ENHANCED;
+        MultilineClientNetworking.save(kind, targetId, text, passthrough);
 
         if (Minecraft.getInstance().player != null) {
             String key = created ? "multilinecb.function.created" : "multilinecb.function.updated";
