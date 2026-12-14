@@ -570,6 +570,20 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         }
 
         String text = StringUtil.filterText(input, true);
+        int available = MAX_LENGTH - this.getValue().length() + this.selectedText().length();
+        if (available <= 0) {
+            return;
+        }
+        if (available < text.length()) {
+            int cut = available;
+            if (Character.isHighSurrogate(text.charAt(cut - 1))) {
+                cut--;
+            }
+            if (cut == 0) {
+                return;
+            }
+            text = text.substring(0, cut);
+        }
         this.deleteSelection();
         String[] parts = text.split("\n", -1);
         for (int i = 0; i < parts.length; i++) {

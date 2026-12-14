@@ -11,7 +11,7 @@ public final class MultilinePayloads {
     private MultilinePayloads() {
     }
 
-    private static final int MAX_CONTENT_LENGTH = 200000;
+    private static final int MAX_CONTENT_LENGTH = 32500;
 
     /** Client to server: stores or clears the contents of one generated function. */
     public record SavePayload(String kind, String targetId, String content, boolean passthrough)
