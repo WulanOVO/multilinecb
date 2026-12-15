@@ -3,6 +3,7 @@
   "multilinecb.function.updated": "已更新函数：%s",
   "multilinecb.gui.expand": "放大编辑器",
   "multilinecb.gui.collapse": "还原编辑器",
+  "multilinecb.gui.vanilla": "切换回原版界面",
   "multilinecb.gui.functionMissing": "（对应函数丢失）",
   "multilinecb.gui.functionMissing.tip": "你可能删除了模组自动生成的函数文件。",
   "multilinecb.gui.functionMissing.id": "原函数：%s",

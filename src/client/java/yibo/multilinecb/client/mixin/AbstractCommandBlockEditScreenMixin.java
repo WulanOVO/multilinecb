@@ -17,6 +17,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
+import net.minecraft.client.gui.screens.inventory.CommandBlockEditScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
@@ -75,6 +76,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
     @Shadow
     protected abstract void updatePreviousOutput(boolean isTracking);
 
+    @Shadow
+    protected abstract void populateAndSendPacket();
+
     @Unique
     private MultilineCommandEdit multilineEdit;
 
@@ -95,6 +99,13 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Unique
     private FullscreenButton fullscreenButton;
+
+    @Unique
+    private VanillaButton vanillaButton;
+
+    /** Keeps the vanilla screen layout active until this screen instance closes. */
+    @Unique
+    private boolean vanillaMode;
 
     @Unique
     private CycleButton<OutputMode> outputModeButton;
@@ -122,6 +133,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Inject(method = "init", at = @At("TAIL"))
     private void initMultilineEditor(final CallbackInfo ci) {
+        if (this.vanillaMode) {
+            return;
+        }
         this.removeWidget(this.commandEdit);
         this.commandEdit.setVisible(false);
 
@@ -205,7 +219,13 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             this.normalX + this.normalWidth - 14, this.normalY - 14, 14, 14,
             Component.translatable("multilinecb.gui.expand"), _ -> this.toggleFullscreen()
         );
+        this.vanillaButton = new VanillaButton(
+            this.normalX + this.normalWidth - 30, this.normalY - 14, 14, 14,
+            Component.translatable("multilinecb.gui.vanilla"), _ -> this.switchToVanilla()
+        );
+        this.vanillaButton.setTooltip(Tooltip.create(Component.translatable("multilinecb.gui.vanilla")));
         this.addRenderableWidget(this.fullscreenButton);
+        this.addRenderableWidget(this.vanillaButton);
         this.addRenderableWidget(this.multilineEdit);
         this.applyFullscreen();
 
@@ -280,7 +300,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             this.hiddenWidgets.clear();
             for (GuiEventListener child : this.children()) {
                 if (child instanceof AbstractWidget widget && widget != this.multilineEdit &&
-                    widget != this.fullscreenButton) {
+                    widget != this.fullscreenButton && widget != this.vanillaButton) {
                     //? if >=26.4 {
                     this.hiddenWidgets.put(widget, widget.isVisible());
                     widget.setVisible(false);
@@ -310,16 +330,18 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         this.fullscreenButton.setX(
             this.multilineEdit.getX() + this.multilineEdit.getWidth() - this.fullscreenButton.getWidth());
         this.fullscreenButton.setY(this.multilineEdit.getY() - this.fullscreenButton.getHeight());
+        this.vanillaButton.setX(this.fullscreenButton.getX() - this.vanillaButton.getWidth() - 2);
+        this.vanillaButton.setY(this.fullscreenButton.getY());
         this.multilineEdit.updateAll();
         this.fullscreenButton.setFull(this.fullscreen);
-        this.fullscreenButton.setMessage(Component.translatable(
-            this.fullscreen ? "multilinecb.gui.collapse" : "multilinecb.gui.expand"
-        ));
+        String fullscreenKey = this.fullscreen ? "multilinecb.gui.collapse" : "multilinecb.gui.expand";
+        this.fullscreenButton.setMessage(Component.translatable(fullscreenKey));
+        this.fullscreenButton.setTooltip(Tooltip.create(Component.translatable(fullscreenKey)));
     }
 
     @Inject(method = "setInitialFocus()V", at = @At("HEAD"), cancellable = true)
     private void focusMultilineEditor(final CallbackInfo ci) {
-        if (this.multilineEdit != null) {
+        if (!this.vanillaMode && this.multilineEdit != null) {
             this.setInitialFocus(this.multilineEdit);
             ci.cancel();
         }
@@ -336,7 +358,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Override
     public void multilinecb$applyRemoteContent(final String content, final boolean passthrough) {
-        if (this.multilineEdit == null) {
+        if (this.vanillaMode || this.multilineEdit == null) {
             return;
         }
         if (this.remoteBaseline != null && !this.remoteBaseline.equals(this.multilineEdit.getValue())) {
@@ -354,6 +376,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void syncCommandFromBlock(final CallbackInfo ci) {
+        if (this.vanillaMode) {
+            return;
+        }
         if (this.multilineEdit != null && !this.syncedFromBlock && !this.commandEdit.getValue().isEmpty()) {
             String stored = this.commandEdit.getValue();
             String own = this.ownFunctionCommand();
@@ -374,13 +399,14 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Inject(method = "resize", at = @At("HEAD"))
     private void saveMultilineText(final int width, final int height, final CallbackInfo ci) {
-        if (this.multilineEdit != null) {
+        if (!this.vanillaMode && this.multilineEdit != null) {
             this.savedText = this.multilineEdit.getValue();
         }
     }
 
-    @Inject(method = "onDone", at = @At("HEAD"))
-    private void copyMultilineTextToOriginalField(final CallbackInfo ci) {
+    /** Writes the editor text into the vanilla field and persists the generated function. */
+    @Unique
+    private void commitMultilineText() {
         if (this.multilineEdit == null) {
             return;
         }
@@ -420,9 +446,32 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         }
     }
 
+    @Inject(method = "onDone", at = @At("HEAD"))
+    private void copyMultilineTextToOriginalField(final CallbackInfo ci) {
+        if (!this.vanillaMode) {
+            this.commitMultilineText();
+        }
+    }
+
+    /** Confirms pending edits, then rebuilds a fully vanilla layout for this screen instance. */
+    @Unique
+    private void switchToVanilla() {
+        this.commitMultilineText();
+        this.populateAndSendPacket();
+        String command = this.commandEdit.getValue();
+        this.vanillaMode = true;
+        this.rebuildWidgets();
+        this.commandEdit.setValue(command);
+        Object self = this;
+        if (self instanceof CommandBlockEditScreen blockScreen) {
+            blockScreen.updateGui();
+            this.commandEdit.setValue(command);
+        }
+    }
+
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void handleMultilineKey(final KeyEvent event, final CallbackInfoReturnable<Boolean> cir) {
-        if (this.multilineEdit != null && this.multilineEdit.handleSuggestionKey(event)) {
+        if (!this.vanillaMode && this.multilineEdit != null && this.multilineEdit.handleSuggestionKey(event)) {
             cir.setReturnValue(true);
         }
     }
@@ -430,7 +479,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void handleMultilineClick(
         final MouseButtonEvent event, final boolean doubleClick, final CallbackInfoReturnable<Boolean> cir) {
-        if (this.multilineEdit != null && this.multilineEdit.handleSuggestionClick(event)) {
+        if (!this.vanillaMode && this.multilineEdit != null && this.multilineEdit.handleSuggestionClick(event)) {
             cir.setReturnValue(true);
         }
     }
@@ -440,7 +489,7 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
         final double x, final double y, final double scrollX, final double scrollY,
         final CallbackInfoReturnable<Boolean> cir
     ) {
-        if (this.multilineEdit != null && this.multilineEdit.handleSuggestionScroll(scrollY)) {
+        if (!this.vanillaMode && this.multilineEdit != null && this.multilineEdit.handleSuggestionScroll(scrollY)) {
             cir.setReturnValue(true);
         }
     }
@@ -448,6 +497,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
     //? if >=26.4 {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void extractLayeredRenderState(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+        if (this.vanillaMode) {
+            return;
+        }
         super.extractRenderState(graphics);
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
@@ -455,6 +507,9 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
     /*@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void extractLayeredRenderState(
         final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a, final CallbackInfo ci) {
+        if (this.vanillaMode) {
+            return;
+        }
         super.extractRenderState(graphics, mouseX, mouseY, a);
     *///?}
         graphics.centeredText(this.font, Component.translatable("advMode.setCommand"), this.width / 2, 20, -1);
@@ -547,6 +602,34 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
                 graphics.fill(x + 8, y + 10, x + 11, y + 11, color);
                 graphics.fill(x + 10, y + 8, x + 11, y + 11, color);
             }
+        }
+    }
+
+    /** Rectangle-drawn button that switches the screen back to the vanilla layout. */
+    @Unique
+    private static final class VanillaButton extends Button {
+        private VanillaButton(
+            final int x, final int y, final int width, final int height, final Component message,
+            final OnPress onPress
+        ) {
+            super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
+        }
+
+        @Override
+        //? if >=26.4 {
+        protected void extractContents(final @NonNull GuiGraphicsExtractor graphics) {
+        //?} else {
+        /*protected void extractContents(
+            final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+        *///?}
+            int color = this.isHovered() ? -256 : -1;
+            int x = this.getX();
+            int y = this.getY();
+            graphics.fill(x + 3, y + 3, x + 11, y + 4, color);
+            graphics.fill(x + 3, y + 10, x + 11, y + 11, color);
+            graphics.fill(x + 3, y + 3, x + 4, y + 11, color);
+            graphics.fill(x + 10, y + 3, x + 11, y + 11, color);
+            graphics.fill(x + 5, y + 6, x + 9, y + 7, color);
         }
     }
 
