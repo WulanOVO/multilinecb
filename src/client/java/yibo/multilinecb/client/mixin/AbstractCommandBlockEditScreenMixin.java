@@ -471,7 +471,15 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void handleMultilineKey(final KeyEvent event, final CallbackInfoReturnable<Boolean> cir) {
-        if (!this.vanillaMode && this.multilineEdit != null && this.multilineEdit.handleSuggestionKey(event)) {
+        if (this.vanillaMode) {
+            return;
+        }
+        if (this.multilineEdit != null && this.multilineEdit.handleSuggestionKey(event)) {
+            cir.setReturnValue(true);
+            return;
+        }
+        if (this.fullscreen && event.isEscape()) {
+            this.toggleFullscreen();
             cir.setReturnValue(true);
         }
     }
