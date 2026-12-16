@@ -440,7 +440,7 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
         }
         int caretCol = Math.clamp(this.cursorCol, 0, this.lines.get(this.cursorLine).length());
         int caretOffset = this.font.width(this.lines.get(this.cursorLine).substring(0, caretCol));
-        if (caretCol == this.lines.get(this.cursorLine).length()) {
+        if (caretCol > 0 && caretCol == this.lines.get(this.cursorLine).length()) {
             caretOffset += this.suggestionWidth(this.cursorLine);
         }
         int innerWidth = this.innerWidth();
@@ -485,6 +485,9 @@ public class MultilineCommandEdit extends AbstractTextAreaWidget {
 
     private void setHorizontalScroll(final int scroll) {
         this.horizontalScroll = Math.clamp(scroll, 0, this.maxHorizontalScroll());
+        if (!this.entries.isEmpty()) {
+            this.activeSuggestions().refreshSuggestionX();
+        }
     }
 
     private int textLeft() {

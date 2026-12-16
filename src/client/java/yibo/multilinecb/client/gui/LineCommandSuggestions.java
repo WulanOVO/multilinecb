@@ -89,6 +89,7 @@ public class LineCommandSuggestions {
     private int suggestionX;
     private int suggestionAnchor;
     private int suggestionWidth;
+    private int commandUsageAnchor;
     private final List<FormattedCharSequence> commandUsage = Lists.newArrayList();
     private int commandUsagePosition;
     private int commandUsageWidth;
@@ -167,11 +168,20 @@ public class LineCommandSuggestions {
         return this.flipped ? this.caretTopY - 1 - height : y - (this.input.isBordered() ? 1 : 0);
     }
 
-    /** Recomputes the popup X from the current horizontal scroll position. */
+    /** Recomputes popup and usage X from the current horizontal scroll position. */
     public void refreshSuggestionX() {
         if (this.suggestions != null) {
             this.suggestionX = this.calculateSuggestionX();
         }
+        if (!this.commandUsage.isEmpty()) {
+            this.commandUsagePosition = this.calculateUsageX(this.commandUsageAnchor);
+        }
+    }
+
+    private int calculateUsageX(final int anchor) {
+        int viewportLeft = this.input.getViewportLeft();
+        int maxX = viewportLeft + this.input.getInnerWidth() - this.commandUsageWidth;
+        return Math.clamp(this.input.getScreenX(anchor), viewportLeft, Math.max(viewportLeft, maxX));
     }
 
     private int calculateSuggestionX() {
@@ -357,7 +367,8 @@ public class LineCommandSuggestions {
             }
 
             this.recomputeUsageBoxWidth();
-            this.commandUsagePosition = 0;
+            this.commandUsageAnchor = lastWord;
+            this.commandUsagePosition = this.calculateUsageX(this.commandUsageAnchor);
         } else {
             this.pendingSuggestions = null;
         }
@@ -456,14 +467,10 @@ public class LineCommandSuggestions {
         }
 
         this.recomputeUsageBoxWidth();
-        if (!this.commandUsage.isEmpty()) {
-            this.commandUsagePosition = Math.clamp(
-                this.input.getScreenX(suggestionContextAtCursor.startPos), 0,
-                Math.max(this.input.getScreenX(0) + this.input.getInnerWidth() - this.commandUsageWidth, 0)
-            );
-        } else {
-            this.commandUsagePosition = 0;
-        }
+        this.commandUsageAnchor = suggestionContextAtCursor.startPos;
+        this.commandUsagePosition = this.commandUsage.isEmpty()
+            ? this.input.getViewportLeft()
+            : this.calculateUsageX(this.commandUsageAnchor);
 
         this.suggestions = null;
         if (this.allowSuggestions && this.minecraft.options.autoSuggestions().get()) {
