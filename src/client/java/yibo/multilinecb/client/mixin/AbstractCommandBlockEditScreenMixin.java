@@ -33,6 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import yibo.multilinecb.client.access.CommandBlockScreenAccess;
+import yibo.multilinecb.client.access.OutputModeSync;
 import yibo.multilinecb.client.gui.MultilineCommandEdit;
 import yibo.multilinecb.client.network.MultilineClientNetworking;
 import yibo.multilinecb.client.network.MultilineContentTarget;
@@ -47,7 +48,7 @@ import net.minecraft.client.gui.components.AbstractCycleButton;
  * EditBox is kept (hidden) as a transport for the command coming from the block.
  */
 @Mixin(AbstractCommandBlockEditScreen.class)
-public abstract class AbstractCommandBlockEditScreenMixin extends Screen implements MultilineContentTarget {
+public abstract class AbstractCommandBlockEditScreenMixin extends Screen implements MultilineContentTarget, OutputModeSync {
     protected AbstractCommandBlockEditScreenMixin(final Component title) {
         super(title);
     }
@@ -288,6 +289,20 @@ public abstract class AbstractCommandBlockEditScreenMixin extends Screen impleme
             MultilineCommandRegistry.setOutputPassthrough(
                 access.multilinecb$getKind(), access.multilinecb$getTargetId(), mode == OutputMode.ENHANCED);
         }
+    }
+
+    /** Refreshes the visible mode after the block entity data arrives from the server. */
+    @Override
+    public void multilinecb$syncOutputMode() {
+        if (this.vanillaMode || this.outputModeButton == null) {
+            return;
+        }
+        boolean enhanced = this instanceof CommandBlockScreenAccess access
+            && MultilineCommandRegistry.isOutputPassthrough(
+                access.multilinecb$getKind(), access.multilinecb$getTargetId());
+        OutputMode mode = enhanced && this.enhancedAvailable ? OutputMode.ENHANCED
+            : (this.getCommandBlock().isTrackOutput() ? OutputMode.TRACK_ON : OutputMode.TRACK_OFF);
+        this.outputModeButton.setValue(mode);
     }
 
     @Unique
